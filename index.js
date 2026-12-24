@@ -72,3 +72,5 @@ connectDB().then(() => {
   });
 });
 // stripe webhook raw-body signature verification check
+
+// production cors and health check verified
