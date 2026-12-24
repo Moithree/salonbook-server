@@ -1,4 +1,3 @@
-
 # SalonBook Server
 
 Express.js + MongoDB backend for **SalonBook**.
@@ -14,10 +13,11 @@ Express.js + MongoDB backend for **SalonBook**.
 - `IMGBB_API_KEY`
 
 ## Links
-- Server Repo: `https://github.com/Moithree/<your-server-repo>`
+- Server Repo: `https://github.com/Moithree/salonbook-server`
 - Client Repo: `https://github.com/Moithree/<your-client-repo>`
 - Live Server URL: `https://<your-service>.onrender.com`
-'@ | Out-File -FilePath README.md -Encoding utf8
+'@ | Set-Content -Path README.md -Encoding utf8
 
 git add README.md
-git commit -m "docs: add server README"
+git commit -m "docs: clean README and add env names and repo links"
+git push
