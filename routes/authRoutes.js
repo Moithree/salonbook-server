@@ -5,7 +5,9 @@ import { verifyToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
-// Better Auth ইউজারকে MongoDB users কালেকশনে sync করে Express JWT দেওয়া
+const SAFE_USER_FIELDS = "name email image phone role isBlocked";
+
+// Better Auth ইউজারকে MongoDB users কালেকশনে sync করে Express JWT দেওয়া
 router.post("/sync", async (req, res, next) => {
   try {
     const { name, email, image, phone } = req.body;
@@ -17,24 +19,40 @@ router.post("/sync", async (req, res, next) => {
       });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    if (!process.env.JWT_SECRET) {
+      return res.status(500).json({
+        success: false,
+        message: "Server JWT configuration is missing",
+      });
+    }
+
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const trimmedName = String(name).trim();
 
     let user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
       user = await User.create({
-        name: name.trim(),
+        name: trimmedName,
         email: normalizedEmail,
-        image: image || "",
-        phone: phone || "",
+        image: image ? String(image).trim() : "",
+        phone: phone ? String(phone).trim() : "",
         role: "customer",
         isBlocked: false,
       });
-    } else if (user.isBlocked) {
-      return res.status(403).json({
-        success: false,
-        message: "Your account is blocked. Contact support.",
-      });
+    } else {
+      if (user.isBlocked) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account is blocked. Contact support.",
+        });
+      }
+
+      // বিদ্যমান ইউজারের প্রোফাইল তথ্য হালনাগাদ (role ও isBlocked অপরিবর্তিত)
+      user.name = trimmedName;
+      if (image !== undefined) user.image = String(image).trim();
+      if (phone !== undefined) user.phone = String(phone).trim();
+      await user.save();
     }
 
     const token = jwt.sign(
@@ -43,10 +61,12 @@ router.post("/sync", async (req, res, next) => {
       { expiresIn: "7d" }
     );
 
+    const safeUser = await User.findById(user._id).select(SAFE_USER_FIELDS);
+
     res.json({
       success: true,
       token,
-      user,
+      user: safeUser,
     });
   } catch (error) {
     next(error);
@@ -54,14 +74,32 @@ router.post("/sync", async (req, res, next) => {
 });
 
 // বর্তমান লগইন করা ইউজারের প্রোফাইল
-router.get("/me", verifyToken, (req, res) => {
-  res.json({
-    success: true,
-    user: req.user,
-  });
+router.get("/me", verifyToken, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id).select(SAFE_USER_FIELDS);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+    if (user.isBlocked) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account is blocked. Contact support.",
+      });
+    }
+
+    res.json({
+      success: true,
+      user,
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
-// অনুমোদিত প্রোফাইল আপডেট (role বা isBlocked পরিবর্তন সম্পূর্ণ নিষিদ্ধ)
+// অনুমোদিত প্রোফাইল আপডেট (role, isBlocked বা email পরিবর্তন সম্পূর্ণ নিষিদ্ধ)
 router.patch("/me", verifyToken, async (req, res, next) => {
   try {
     const { name, image, phone } = req.body;
@@ -77,15 +115,23 @@ router.patch("/me", verifyToken, async (req, res, next) => {
       });
     }
 
+    const updates = {};
+    if (name !== undefined) updates.name = String(name).trim();
+    if (image !== undefined) updates.image = String(image).trim();
+    if (phone !== undefined) updates.phone = String(phone).trim();
+
     const updatedUser = await User.findByIdAndUpdate(
       req.user._id,
-      {
-        ...(name !== undefined && { name: String(name).trim() }),
-        ...(image !== undefined && { image: String(image).trim() }),
-        ...(phone !== undefined && { phone: String(phone).trim() }),
-      },
+      updates,
       { new: true, runValidators: true }
-    ).select("name email image phone role isBlocked");
+    ).select(SAFE_USER_FIELDS);
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
 
     res.json({
       success: true,
