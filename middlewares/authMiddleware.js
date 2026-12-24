@@ -64,3 +64,4 @@ export const requireRole = (...allowedRoles) => {
     next();
   };
 };
+// verified isBlocked guard for private routes
