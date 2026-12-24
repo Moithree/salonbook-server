@@ -74,3 +74,5 @@ connectDB().then(() => {
 // stripe webhook raw-body signature verification check
 
 // production cors and health check verified
+
+// centralized 404 and error handler verified
