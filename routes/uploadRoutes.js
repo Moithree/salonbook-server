@@ -1,6 +1,6 @@
 import express from "express";
 import multer from "multer";
-import { verifyToken } from "../middlewares/authMiddleware.js";
+import { verifyToken, verifyAdmin } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
