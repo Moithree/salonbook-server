@@ -1,6 +1,6 @@
 import express from "express";
 import multer from "multer";
-import { verifyToken, verifyAdmin } from "../middleware/authMiddleware.js"; // তোমার ফাইল/নাম অনুযায়ী মিলিয়ে নিও
+import { verifyToken } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
 
