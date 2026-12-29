@@ -43,13 +43,19 @@ app.get("/", (req, res) => {
   res.json({ success: true, message: "SalonBook Server is running" });
 });
 
-// Auth Routes
+// Routes (mount before any 404 or error handler)
 app.use("/api/auth", authRoutes);
-
-// ImgBB Upload Route
 app.use("/api/upload", uploadRoutes);
 
-// Global error handler (Multer + CORS + General errors)
+// 404 fallback for unmatched API routes
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Cannot ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// Global error handler
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     return res.status(400).json({ success: false, message: err.message });
